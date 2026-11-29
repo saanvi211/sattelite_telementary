@@ -63,9 +63,13 @@ def iforest_to_plain(score: float) -> str:
 def sensor_status(z: float, breached: bool) -> str:
     if breached:
         return "🚨 Breach"
+    if z >= 3.5:
+        return "🚨 Spike"
     if z >= 2.2:
         return "⚠️ Elevated"
-    return "✅ Safe"
+    if z >= 1.5:
+        return "🔵 Slightly high"
+    return "✅ Normal"
 
 
 # CSS
@@ -353,7 +357,10 @@ def render_triage_cards(f_res: dict, t_res: dict, c_res: dict, active_note: str,
     with col_right:
         with st.container(border=True):
             st.subheader("📊 All 9 Sensors")
-            st.write(f"**Most active:** {ch_label(worst_ch)} — {z_to_plain(max_z)}")
+            if max_z > 1.5:
+                st.write(f"**Most active:** {ch_label(worst_ch)} — {z_to_plain(max_z)}")
+            else:
+                st.write("**All channels normal**")
             ch_summary = []
             for ch, data in t_res["channel_results"].items():
                 ch_summary.append({
@@ -489,11 +496,17 @@ def live_telemetry_panel(window_size: int):
     cause = CAUSE_DISPLAY.get(live_rule, live_rule)
     worst_label = ch_label(worst_ch) if worst_ch else "—"
 
+    # Only show "Most active" if it's elevated
+    if max_recent_z > 1.5:
+        most_active_text = f"Most active: {worst_label} ({z_to_plain(max_recent_z)})"
+    else:
+        most_active_text = "All channels normal"
+    
     st.markdown(f"""
     <div class="banner-{live_sev.lower()}">
         {SEVERITY_DISPLAY[live_sev]}
         <div style="font-size:14px;font-weight:normal;margin-top:6px;">
-            {cause} &nbsp;|&nbsp; Most active: {worst_label}
+            {cause} &nbsp;|&nbsp; {most_active_text}
         </div>
     </div>""", unsafe_allow_html=True)
 
@@ -511,7 +524,7 @@ def live_telemetry_panel(window_size: int):
 
     with st.container(border=True):
         st.subheader("📊 All 9 Sensors — Current Readings")
-        st.caption(f"Based on the last {len(window)} of {len(live_df)} total readings in `data/live_telemetry.db`")
+        st.caption(f"Based on the last {len(window)} of {len(live_df)} total readings in `data/live_telemetry.db`. Status shows deviation: 🔵 Slightly high, ⚠️ Elevated, 🚨 Spike, 🚨 Breach.")
         st.dataframe(pd.DataFrame(ch_rows), use_container_width=True, height=345)
 
     with st.container(border=True):
